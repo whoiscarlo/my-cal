@@ -18,15 +18,22 @@ export const getDaySlots = (event: EventType, dateKey: string): Date[] => {
 	return event.dailySlotStarts.map((time) => zonedTimeToInstant(dateKey, time, event.hostTimeZone));
 };
 
-// A slot starting exactly at the notice cutoff is still offered.
-export const isPastNoticeCutoff = (event: EventType, slot: Date, now: Date): boolean => {
+// True while the slot still gives enough notice. A slot starting exactly at the cutoff still counts.
+const givesEnoughNotice = (event: EventType, slot: Date, now: Date): boolean => {
 	const noticeHours = Math.max(0, event.minimumNoticeHours);
 	const earliestStart = now.getTime() + noticeHours * MS_PER_HOUR;
 	return slot.getTime() >= earliestStart;
 };
 
+/* The one rule for "which of these slots can still be booked". Takes the slots
+ * rather than a date so the booking page can keep the same Date objects. */
+export const keepOfferedSlots = (event: EventType, slots: Date[], now: Date): Date[] => {
+	return slots.filter((slot) => givesEnoughNotice(event, slot, now));
+};
+
 export const slotsForDate = (event: EventType, dateKey: string, now: Date): Date[] => {
-	return getDaySlots(event, dateKey).filter((slot) => isPastNoticeCutoff(event, slot, now));
+	const daySlots = getDaySlots(event, dateKey);
+	return keepOfferedSlots(event, daySlots, now);
 };
 
 // Every date a visitor can click: open for booking, with at least one slot after the cutoff.

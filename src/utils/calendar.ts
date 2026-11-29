@@ -79,12 +79,15 @@ const toMonthOrdinal = (month: MonthRef): number => {
 };
 
 // How many months `later` is after `earlier`; negative when it is before.
-export const monthsBetween = (earlier: MonthRef, later: MonthRef): number => {
-	return toMonthOrdinal(later) - toMonthOrdinal(earlier);
-};
-
 export const isMonthBefore = (earlier: MonthRef, later: MonthRef): boolean => {
 	return toMonthOrdinal(earlier) < toMonthOrdinal(later);
+};
+
+// Pins a month inside [earliest, latest], so a view left on a closed month moves to the nearest open one.
+export const clampMonth = (month: MonthRef, earliest: MonthRef, latest: MonthRef): MonthRef => {
+	if (isMonthBefore(month, earliest)) return earliest;
+	if (isMonthBefore(latest, month)) return latest;
+	return month;
 };
 
 export const shiftMonth = (month: MonthRef, delta: number): MonthRef => {

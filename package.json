@@ -10,7 +10,7 @@
 		"typecheck": "tsc",
 		"test": "vitest",
 		"test:run": "vitest run",
-		"lint": "eslint ."
+		"lint": "eslint . && node scripts/checkDashes.js"
 	},
 	"dependencies": {
 		"@solidjs/router": "^0.15.3",

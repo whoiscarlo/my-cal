@@ -1,10 +1,16 @@
 import { Router } from '@solidjs/router';
-import { ErrorBoundary, Suspense, type JSX } from 'solid-js';
+import { ErrorBoundary, onMount, Suspense, type JSX } from 'solid-js';
 import { PRIMARY_FILL } from '@/constants/styles';
 import { routes } from '@/routes.config';
 import { reportError } from '@/utils/reportError';
 
-const PageError = (): JSX.Element => {
+interface PageErrorProps {
+	error: unknown;
+}
+
+// Reports on mount, not while drawing, so one crash is logged once.
+const PageError = (props: PageErrorProps): JSX.Element => {
+	onMount(() => reportError('page crashed', props.error));
 	return (
 		<div class="flex min-h-screen items-center justify-center">
 			<div class="max-w-md px-6 text-center">
@@ -34,12 +40,7 @@ const App = (): JSX.Element => {
 	return (
 		<Router
 			root={(props) => (
-				<ErrorBoundary
-					fallback={(error) => {
-						reportError('page crashed', error);
-						return <PageError />;
-					}}
-				>
+				<ErrorBoundary fallback={(error) => <PageError error={error} />}>
 					<Suspense fallback={<LoadingFallback />}>{props.children}</Suspense>
 				</ErrorBoundary>
 			)}

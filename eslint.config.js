@@ -7,23 +7,22 @@ import houseStyle from './eslint-rules/houseStyle.js';
  * need a selector live here; the rest are in eslint-rules/houseStyle.js. */
 
 const NAMED_SHORT_ARROW =
-	':matches(VariableDeclarator, PropertyDefinition, VariableDeclarator > TSAsExpression, VariableDeclarator > TSSatisfiesExpression) > ArrowFunctionExpression[expression=true]';
+	':matches(VariableDeclarator, PropertyDefinition, Property, VariableDeclarator > TSAsExpression, VariableDeclarator > TSSatisfiesExpression) > ArrowFunctionExpression[expression=true]';
 
 const HOUSE_STYLE_BANS = [
-	{ selector: 'FunctionDeclaration', message: 'Use a const arrow function (arrow-functions.md).' },
+	// Generators (`function*`) have no arrow form, so they stay (arrow-functions.md).
+	{ selector: 'FunctionDeclaration:not([generator=true])', message: 'Use a const arrow function (arrow-functions.md).' },
 	{
-		// Class methods, getters and setters have no arrow form, so they stay.
-		selector: 'FunctionExpression:not(MethodDefinition > FunctionExpression, Property[kind=/^(get|set)$/] > FunctionExpression)',
+		// Class methods, getters, setters and generators have no arrow form, so they stay.
+		selector:
+			'FunctionExpression:not([generator=true], MethodDefinition > FunctionExpression, Property[kind=/^(get|set)$/] > FunctionExpression, Property[method=true] > FunctionExpression)',
 		message: 'Use a const arrow function, not `function` (arrow-functions.md).',
 	},
 	{ selector: NAMED_SHORT_ARROW, message: 'A named arrow function needs a block body with `return` (arrow-functions.md).' },
 	{ selector: 'TSEnumDeclaration', message: 'No enums: use a string union plus a Record (house-style.md).' },
-	{
-		selector: ':matches(ArrowFunctionExpression, FunctionExpression) > Identifier > TSTypeAnnotation > TSFunctionType',
-		message: 'A helper must not take a function to decide what it does: write one helper per case (house-style.md).',
-	},
 	{ selector: 'TSTypeParameter > Identifier[name=/^.$/]', message: 'No single-letter type names (house-style.md).' },
-	{ selector: 'ObjectPattern > Property[shorthand=true] > Identifier[name=/^.$/]', message: 'No single-letter names (house-style.md).' },
+	// `.value` only: a shorthand property's key and value are separate nodes, which reported every name twice.
+	{ selector: 'ObjectPattern > Property[shorthand=true] > Identifier.value[name=/^.$/]', message: 'No single-letter names (house-style.md).' },
 ];
 
 export default defineConfig(
@@ -36,6 +35,7 @@ export default defineConfig(
 			'no-restricted-syntax': ['error', ...HOUSE_STYLE_BANS],
 			'house/no-dashes': 'error',
 			'house/no-static-only-class': 'error',
+			'house/no-function-params': 'error',
 			'id-length': ['error', { min: 2, properties: 'never' }],
 			'@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
 			// `as const` stays allowed; `as SomeType` on outside data must go through a parse function.
@@ -46,7 +46,7 @@ export default defineConfig(
 		},
 	},
 	{
-		files: ['eslint.config.js', 'eslint-rules/**/*.js'],
+		files: ['eslint.config.js', 'eslint-rules/**/*.js', 'scripts/**/*.js'],
 		plugins: { house: houseStyle },
 		rules: { 'house/no-dashes': 'error' },
 	},

@@ -8,10 +8,20 @@ const MONDAY_MORNING = new Date('2026-10-12T06:00:00Z'); // 08:00 Berlin
 const OFFERED_START = '2026-10-12T15:00:00.000Z'; // 17:00 Berlin
 const NOT_AVAILABLE = 'That time is not available any more.';
 
-const renderConfirm = (start: string) => {
+const OTHER_START = '2026-10-12T15:30:00.000Z'; // 17:30 Berlin
+
+const toConfirmUrl = (start: string): string => {
 	const params = new URLSearchParams({ [SEARCH_KEYS.START]: start, [SEARCH_KEYS.TIME_ZONE]: 'Europe/Berlin' });
+	return `${PATHS.CONFIRM}?${params.toString()}`;
+};
+
+const createHistoryAt = (start: string) => {
 	const history = createMemoryHistory();
-	history.set({ value: `${PATHS.CONFIRM}?${params.toString()}` });
+	history.set({ value: toConfirmUrl(start) });
+	return history;
+};
+
+const renderConfirm = (start: string, history = createHistoryAt(start)) => {
 	return render(() => (
 		<MemoryRouter history={history}>
 			<Route path={PATHS.CONFIRM} component={ConfirmPage} />
@@ -64,5 +74,31 @@ describe('ConfirmPage', () => {
 		vi.setSystemTime(new Date('2026-10-12T11:30:00Z')); // 13:30 Berlin, 17:00 is now 3.5h away
 		fireEvent.click(await findByRole('button', { name: 'Schedule Event' }));
 		expect(await findByText(NOT_AVAILABLE)).toBeInTheDocument();
+	});
+
+	it('does not carry one booking over to the next link', async () => {
+		const history = createHistoryAt(OFFERED_START);
+		const { findByRole, getByLabelText, findByText, queryByText } = renderConfirm(OFFERED_START, history);
+		await findByRole('button', { name: 'Schedule Event' });
+		fireEvent.input(getByLabelText('Name *'), { target: { value: 'Sam Lee' } });
+		fireEvent.input(getByLabelText('Email *'), { target: { value: 'sam@example.com' } });
+		fireEvent.click(await findByRole('button', { name: 'Schedule Event' }));
+		expect(await findByText('You are scheduled')).toBeInTheDocument();
+		history.set({ value: toConfirmUrl(OTHER_START) });
+		expect(await findByRole('button', { name: 'Schedule Event' })).toBeInTheDocument();
+		expect(queryByText('You are scheduled')).not.toBeInTheDocument();
+	});
+
+	it('does not carry one expired link over to the next', async () => {
+		const history = createHistoryAt(OFFERED_START);
+		const { findByRole, getByLabelText, findByText } = renderConfirm(OFFERED_START, history);
+		await findByRole('button', { name: 'Schedule Event' });
+		fireEvent.input(getByLabelText('Name *'), { target: { value: 'Sam Lee' } });
+		fireEvent.input(getByLabelText('Email *'), { target: { value: 'sam@example.com' } });
+		vi.setSystemTime(new Date('2026-10-12T11:15:00Z')); // 13:15 Berlin: 17:00 has closed, 17:30 has not
+		fireEvent.click(await findByRole('button', { name: 'Schedule Event' }));
+		expect(await findByText(NOT_AVAILABLE)).toBeInTheDocument();
+		history.set({ value: toConfirmUrl(OTHER_START) });
+		expect(await findByRole('button', { name: 'Schedule Event' })).toBeInTheDocument();
 	});
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, buildMonthGrid, isMonthBefore, isoWeekdayOf, monthsBetween, shiftMonth, toMonthRef } from './calendar';
+import { addDays, buildMonthGrid, clampMonth, isMonthBefore, isoWeekdayOf, shiftMonth, toMonthRef } from './calendar';
 
 describe('buildMonthGrid', () => {
 	it('starts June 2026 on Monday with no blank cells', () => {
@@ -49,8 +49,9 @@ describe('month navigation', () => {
 		expect(isMonthBefore(NOVEMBER, NOVEMBER)).toBe(false);
 	});
 
-	it('counts months between across a year boundary', () => {
-		expect(monthsBetween(NOVEMBER, JANUARY)).toBe(2);
-		expect(monthsBetween(JANUARY, NOVEMBER)).toBe(-2);
+	it('pins a month inside the open range', () => {
+		expect(clampMonth(NOVEMBER, DECEMBER, JANUARY)).toEqual(DECEMBER);
+		expect(clampMonth(DECEMBER, DECEMBER, JANUARY)).toEqual(DECEMBER);
+		expect(clampMonth(shiftMonth(JANUARY, 1), NOVEMBER, JANUARY)).toEqual(JANUARY);
 	});
 });

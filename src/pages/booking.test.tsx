@@ -50,4 +50,26 @@ describe('BookingPage clock', () => {
 		await vi.advanceTimersByTimeAsync(CLOCK_TICK_MS * 30); // 00:05 Berlin, Dec 1
 		expect(await findByText('December 2026')).toBeInTheDocument();
 	});
+
+	it('stays on next month when a left-open tab crosses into it', async () => {
+		vi.setSystemTime(new Date('2026-11-30T22:50:00Z')); // 23:50 Berlin, Nov 30
+		const { findByLabelText, findByText, queryByText } = renderBooking();
+		fireEvent.click(await findByLabelText('Next month'));
+		expect(await findByText('December 2026')).toBeInTheDocument();
+		await vi.advanceTimersByTimeAsync(CLOCK_TICK_MS * 30); // 00:05 Berlin, Dec 1
+		expect(await findByText('December 2026')).toBeInTheDocument();
+		expect(queryByText('January 2027')).not.toBeInTheDocument();
+	});
+
+	it('says why a time vanished when it closed between clock ticks', async () => {
+		vi.setSystemTime(new Date('2026-11-30T11:59:50Z')); // 12:59:50 Berlin, 17:00 is just over 4h away
+		const { findByLabelText, findByRole, findByText, queryByRole } = renderBooking();
+		fireEvent.click(await findByLabelText('2026-11-30'));
+		fireEvent.click(await findByRole('button', { name: '17:00' }));
+		vi.setSystemTime(new Date('2026-11-30T12:00:05Z')); // past the cutoff, before the next tick
+		fireEvent.click(await findByRole('button', { name: 'Next' }));
+		expect(await findByText('That time just closed. Please pick another.')).toBeInTheDocument();
+		expect(queryByRole('button', { name: '17:00' })).not.toBeInTheDocument();
+		expect(queryByRole('button', { name: '17:30' })).toBeInTheDocument();
+	});
 });
