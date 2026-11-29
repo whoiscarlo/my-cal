@@ -1,4 +1,4 @@
-import { createSignal, Show, type JSX } from 'solid-js';
+import { createMemo, createSignal, Show, type JSX } from 'solid-js';
 import { A, useNavigate, useSearchParams } from '@solidjs/router';
 import { MOCK_EVENT_TYPE } from '@/data/mockEventType';
 import { PATHS, SEARCH_KEYS } from '@/constants/navigation';
@@ -28,10 +28,17 @@ const ConfirmPage = (): JSX.Element => {
 	const event = MOCK_EVENT_TYPE;
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
-	const parsedStart = parseStartParam(readParam(searchParams[SEARCH_KEYS.START]));
+	const [hasExpired, setHasExpired] = createSignal(false);
+
+	// A memo, so Back and Forward between two confirm links show the right time.
+	const parsedStart = createMemo(() => parseStartParam(readParam(searchParams[SEARCH_KEYS.START])));
 	// An old tab or an edited link can carry a time that is past, too soon, or never offered.
-	const start = parsedStart && isOfferedSlot(event, parsedStart, new Date()) ? parsedStart : null;
-	const timeZone = parseTimeZoneParam(readParam(searchParams[SEARCH_KEYS.TIME_ZONE]), detectTimeZone());
+	const start = createMemo(() => {
+		const candidate = parsedStart();
+		if (!candidate || hasExpired()) return null;
+		return isOfferedSlot(event, candidate, new Date()) ? candidate : null;
+	});
+	const timeZone = createMemo(() => parseTimeZoneParam(readParam(searchParams[SEARCH_KEYS.TIME_ZONE]), detectTimeZone()));
 
 	const [name, setName] = createSignal('');
 	const [email, setEmail] = createSignal('');
@@ -44,13 +51,20 @@ const ConfirmPage = (): JSX.Element => {
 		submitEvent.preventDefault();
 		const found = validateBookingDetails({ name: name(), email: email(), notes: notes() });
 		setErrors(found);
-		if (!hasFieldErrors(found)) setIsScheduled(true);
+		if (hasFieldErrors(found)) return;
+		// The form can sit open past the notice cutoff, so check the time again at the moment of booking.
+		const chosen = parsedStart();
+		if (!chosen || !isOfferedSlot(event, chosen, new Date())) {
+			setHasExpired(true);
+			return;
+		}
+		setIsScheduled(true);
 	};
 
 	return (
 		<main class="flex min-h-screen items-start justify-center px-4 py-8 md:items-center">
 			<Show
-				when={start}
+				when={start()}
 				fallback={
 					<div class="text-center">
 						<p class="mb-4 text-ink-muted">That time is not available any more.</p>
@@ -64,10 +78,10 @@ const ConfirmPage = (): JSX.Element => {
 					<BookingCard>
 						<HostPanel event={event}>
 							<div class="flex flex-col gap-2 text-sm font-semibold text-ink-muted">
-								<p>{fmtMeetingRange(startTime(), event.durationMinutes, timeZone)}</p>
+								<p>{fmtMeetingRange(startTime(), event.durationMinutes, timeZone())}</p>
 								<p class="flex items-center gap-2">
 									<GlobeIcon />
-									{getZoneLongName(timeZone, startTime())}
+									{getZoneLongName(timeZone(), startTime())}
 								</p>
 							</div>
 						</HostPanel>

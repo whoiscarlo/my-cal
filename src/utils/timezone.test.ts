@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMON_TIME_ZONES, getZoneOptions, todayKeyInZone, zonedTimeToInstant } from './timezone';
+import { COMMON_TIME_ZONES, getZoneOptions, toDateKeyInZone, zonedTimeToInstant } from './timezone';
 
 describe('zonedTimeToInstant', () => {
 	it('reads 17:00 Berlin summer time as 15:00 UTC', () => {
@@ -11,20 +11,24 @@ describe('zonedTimeToInstant', () => {
 	});
 });
 
-describe('todayKeyInZone', () => {
+describe('toDateKeyInZone', () => {
 	it('is already tomorrow in Tokyo when it is late evening in UTC', () => {
-		expect(todayKeyInZone(new Date('2026-10-09T20:00:00Z'), 'Asia/Tokyo')).toBe('2026-10-10');
+		expect(toDateKeyInZone(new Date('2026-10-09T20:00:00Z'), 'Asia/Tokyo')).toBe('2026-10-10');
 	});
 });
 
 describe('getZoneOptions', () => {
-	it('keeps the common list as is when the zone is in it', () => {
-		expect(getZoneOptions('Asia/Kolkata')).toBe(COMMON_TIME_ZONES);
+	it('lists only the common zones when both zones are common', () => {
+		expect(getZoneOptions('Asia/Kolkata', 'UTC')).toEqual([...COMMON_TIME_ZONES]);
 	});
 
-	it('puts an uncommon zone on top', () => {
-		const options = getZoneOptions('Pacific/Auckland');
+	it('puts an uncommon own zone on top', () => {
+		const options = getZoneOptions('Pacific/Auckland', 'Pacific/Auckland');
 		expect(options[0]).toBe('Pacific/Auckland');
 		expect(options).toHaveLength(COMMON_TIME_ZONES.length + 1);
+	});
+
+	it('keeps the own zone listed after the visitor picks UTC', () => {
+		expect(getZoneOptions('Pacific/Auckland', 'UTC')).toContain('Pacific/Auckland');
 	});
 });

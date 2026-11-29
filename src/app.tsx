@@ -2,6 +2,7 @@ import { Router } from '@solidjs/router';
 import { ErrorBoundary, Suspense, type JSX } from 'solid-js';
 import { PRIMARY_FILL } from '@/constants/styles';
 import { routes } from '@/routes.config';
+import { reportError } from '@/utils/reportError';
 
 const PageError = (): JSX.Element => {
 	return (
@@ -33,7 +34,12 @@ const App = (): JSX.Element => {
 	return (
 		<Router
 			root={(props) => (
-				<ErrorBoundary fallback={<PageError />}>
+				<ErrorBoundary
+					fallback={(error) => {
+						reportError('page crashed', error);
+						return <PageError />;
+					}}
+				>
 					<Suspense fallback={<LoadingFallback />}>{props.children}</Suspense>
 				</ErrorBoundary>
 			)}

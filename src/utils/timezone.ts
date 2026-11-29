@@ -43,8 +43,8 @@ export const zonedTimeToInstant = (dateKey: string, time: string, timeZone: stri
 };
 
 // The calendar date an instant falls on in a zone, 'YYYY-MM-DD'.
-export const todayKeyInZone = (now: Date, timeZone: string): string => {
-	const parts = getPartsInZone(now, timeZone);
+export const toDateKeyInZone = (instant: Date, timeZone: string): string => {
+	const parts = getPartsInZone(instant, timeZone);
 	return toDateKey(parts.year, parts.month - 1, parts.day);
 };
 
@@ -87,7 +87,10 @@ export const COMMON_TIME_ZONES: readonly string[] = [
 	'UTC',
 ];
 
-// Zones offered in the picker. The visitor's own zone goes on top when it is not a common one.
-export const getZoneOptions = (current: string): readonly string[] => {
-	return COMMON_TIME_ZONES.includes(current) ? COMMON_TIME_ZONES : [current, ...COMMON_TIME_ZONES];
+/* Zones offered in the picker: the visitor's own zone and the current choice on
+ * top when they are not common ones, so picking UTC never loses the own zone. */
+export const getZoneOptions = (ownZone: string, selectedZone: string): readonly string[] => {
+	const extraZones = [ownZone, selectedZone].filter((zone) => !COMMON_TIME_ZONES.includes(zone));
+	const uniqueExtras = [...new Set(extraZones)];
+	return [...uniqueExtras, ...COMMON_TIME_ZONES];
 };

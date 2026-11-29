@@ -6,7 +6,7 @@ export interface BookingDetails {
 	notes: string;
 }
 
-export type BookingField = 'name' | 'email';
+type BookingField = 'name' | 'email';
 
 export type FieldErrors = Partial<Record<BookingField, string>>;
 

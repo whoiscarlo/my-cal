@@ -7,47 +7,76 @@ import { HostPanel } from '@/components/booking/HostPanel';
 import { MonthCalendar } from '@/components/booking/MonthCalendar';
 import { TimeSlotList } from '@/components/booking/TimeSlotList';
 import { TimeZonePicker } from '@/components/booking/TimeZonePicker';
-import { addDays, isMonthBefore, shiftMonth, toMonthRef, type MonthRef } from '@/utils/calendar';
-import { getBookableDateKeys, slotsForDate } from '@/utils/availability';
-import { detectTimeZone, todayKeyInZone } from '@/utils/timezone';
+import { addDays, monthsBetween, shiftMonth, toMonthRef } from '@/utils/calendar';
+import { getBookableDateKeys, getDaySlots, isOfferedSlot, isPastNoticeCutoff } from '@/utils/availability';
+import { detectTimeZone, toDateKeyInZone } from '@/utils/timezone';
 
-// How often availability is worked out again, so a tab left open drops slots that have passed.
-const AVAILABILITY_REFRESH_MS = 60_000;
+/* One clock for the whole page: availability and the time zone label both read
+ * it, so a tab left open drops slots that have passed their notice cutoff. */
+export const CLOCK_TICK_MS = 30_000;
+
+const clampOffset = (offset: number, maxOffset: number): number => {
+	return Math.min(Math.max(offset, 0), maxOffset);
+};
 
 const BookingPage = (): JSX.Element => {
 	const event = MOCK_EVENT_TYPE;
 	const navigate = useNavigate();
+	const ownTimeZone = detectTimeZone();
 
 	const [now, setNow] = createSignal(new Date());
-	const timer = setInterval(() => setNow(new Date()), AVAILABILITY_REFRESH_MS);
+	const timer = setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
 	onCleanup(() => clearInterval(timer));
 
-	const todayKey = createMemo(() => todayKeyInZone(now(), event.hostTimeZone));
+	const todayKey = createMemo(() => toDateKeyInZone(now(), event.hostTimeZone));
 	const firstMonth = createMemo(() => toMonthRef(todayKey()));
 	const lastMonth = createMemo(() => toMonthRef(addDays(todayKey(), event.bookingWindowDays)));
 	const bookableDateKeys = createMemo(() => getBookableDateKeys(event, now()));
 
-	const [timeZone, setTimeZone] = createSignal(detectTimeZone());
-	const [viewMonth, setViewMonth] = createSignal<MonthRef>(firstMonth());
-	const [selectedDateKey, setSelectedDateKey] = createSignal<string | null>(null);
-	const [selectedSlot, setSelectedSlot] = createSignal<Date | null>(null);
+	const [timeZone, setTimeZone] = createSignal(ownTimeZone);
+	// Months after the first bookable month. Kept relative so a new month at midnight moves the view along.
+	const [monthOffset, setMonthOffset] = createSignal(0);
+	const [pickedDateKey, setPickedDateKey] = createSignal<string | null>(null);
+	const [pickedSlot, setPickedSlot] = createSignal<Date | null>(null);
 
-	const slots = createMemo(() => {
+	const maxOffset = createMemo(() => monthsBetween(firstMonth(), lastMonth()));
+	const shownOffset = createMemo(() => clampOffset(monthOffset(), maxOffset()));
+	const viewMonth = createMemo(() => shiftMonth(firstMonth(), shownOffset()));
+
+	// A picked day that closes while the tab is open stops being selected.
+	const selectedDateKey = createMemo(() => {
+		const dateKey = pickedDateKey();
+		return dateKey && bookableDateKeys().has(dateKey) ? dateKey : null;
+	});
+
+	/* Built once per day, not per tick: filtering keeps the same Date objects,
+	 * so <For> keeps its buttons and keyboard focus survives the clock. */
+	const daySlots = createMemo(() => {
 		const dateKey = selectedDateKey();
-		return dateKey ? slotsForDate(event, dateKey, now()) : [];
+		return dateKey ? getDaySlots(event, dateKey) : [];
+	});
+	const slots = createMemo(() => daySlots().filter((slot) => isPastNoticeCutoff(event, slot, now())));
+	const selectedSlot = createMemo(() => {
+		const picked = pickedSlot();
+		return slots().find((slot) => slot.getTime() === picked?.getTime()) ?? null;
 	});
 
 	const changeMonth = (delta: number): void => {
-		const nextMonth = shiftMonth(viewMonth(), delta);
-		setViewMonth(nextMonth);
+		setMonthOffset(shownOffset() + delta);
 	};
 
 	const selectDate = (dateKey: string): void => {
-		setSelectedDateKey(dateKey);
-		setSelectedSlot(null);
+		setPickedDateKey(dateKey);
+		setPickedSlot(null);
 	};
 
 	const confirmSlot = (slot: Date): void => {
+		const clickedAt = new Date();
+		// The clock ticks every 30 s; a slot can pass its cutoff in between.
+		if (!isOfferedSlot(event, slot, clickedAt)) {
+			setNow(clickedAt);
+			return;
+		}
 		const params = new URLSearchParams({
 			[SEARCH_KEYS.START]: slot.toISOString(),
 			[SEARCH_KEYS.TIME_ZONE]: timeZone(),
@@ -67,12 +96,12 @@ const BookingPage = (): JSX.Element => {
 								month={viewMonth()}
 								selectedDateKey={selectedDateKey()}
 								bookableDateKeys={bookableDateKeys()}
-								canGoBack={isMonthBefore(firstMonth(), viewMonth())}
-								canGoForward={isMonthBefore(viewMonth(), lastMonth())}
+								canGoBack={shownOffset() > 0}
+								canGoForward={shownOffset() < maxOffset()}
 								onSelectDate={selectDate}
 								onShiftMonth={changeMonth}
 							/>
-							<TimeZonePicker value={timeZone()} onChange={setTimeZone} />
+							<TimeZonePicker value={timeZone()} ownTimeZone={ownTimeZone} now={now()} onChange={setTimeZone} />
 						</div>
 						<Show when={selectedDateKey()}>
 							{(dateKey) => (
@@ -82,7 +111,7 @@ const BookingPage = (): JSX.Element => {
 										slots={slots()}
 										timeZone={timeZone()}
 										selectedSlot={selectedSlot()}
-										onSelectSlot={setSelectedSlot}
+										onSelectSlot={setPickedSlot}
 										onConfirmSlot={confirmSlot}
 									/>
 								</div>

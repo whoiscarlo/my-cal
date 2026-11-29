@@ -8,7 +8,7 @@ export interface MonthRef {
 	monthIndex: number;
 }
 
-export interface DateParts extends MonthRef {
+interface DateParts extends MonthRef {
 	day: number;
 }
 
@@ -76,6 +76,11 @@ export const buildMonthGrid = (month: MonthRef): (CalendarCell | null)[] => {
 // A single number per month, so two months compare with < and >.
 const toMonthOrdinal = (month: MonthRef): number => {
 	return month.year * MONTHS_PER_YEAR + month.monthIndex;
+};
+
+// How many months `later` is after `earlier`; negative when it is before.
+export const monthsBetween = (earlier: MonthRef, later: MonthRef): number => {
+	return toMonthOrdinal(later) - toMonthOrdinal(earlier);
 };
 
 export const isMonthBefore = (earlier: MonthRef, later: MonthRef): boolean => {
