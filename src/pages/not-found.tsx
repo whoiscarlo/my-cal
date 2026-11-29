@@ -1,7 +1,8 @@
+import type { JSX } from 'solid-js';
 import { A } from '@solidjs/router';
 import { PATHS } from '@/constants/navigation';
 
-export default function NotFoundPage() {
+const NotFoundPage = (): JSX.Element => {
 	return (
 		<div class="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6">
 			<div class="text-xs font-semibold tracking-widest text-brand uppercase">404</div>
@@ -12,4 +13,6 @@ export default function NotFoundPage() {
 			</A>
 		</div>
 	);
-}
+};
+
+export default NotFoundPage;

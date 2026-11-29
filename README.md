@@ -8,8 +8,10 @@ Pick a day, pick a time, click **Next**, enter your details, and you get a confi
 
 ```sh
 npm install
-npm run dev      # http://localhost:4330
+npm run dev      # http://localhost:4346
 npm run test     # Vitest
+npm run lint     # house style: arrow functions with block bodies, no enums, interfaces for shapes,
+                 # no 1-letter names, no any, no console, no em or en dashes
 npm run build
 ```
 

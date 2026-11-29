@@ -11,6 +11,8 @@ export default defineConfig({
 		},
 	},
 	server: {
-		port: 4330,
+		// 4330 to 4345 are taken by other local apps. strictPort fails loudly instead of drifting.
+		port: 4346,
+		strictPort: true,
 	},
 });

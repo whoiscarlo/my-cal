@@ -1,4 +1,5 @@
 import { For, Show, type JSX } from 'solid-js';
+import { PRIMARY_FILL } from '@/constants/styles';
 import { fmtDayHeading, fmtTime } from '@/utils/format';
 
 interface Props {
@@ -12,8 +13,10 @@ interface Props {
 
 /* Right column. Clicking a time splits it into "time | Next", like Calendly,
  * so a stray click never books anything. */
-export function TimeSlotList(props: Props): JSX.Element {
-	const isSelected = (slot: Date) => props.selectedSlot?.getTime() === slot.getTime();
+export const TimeSlotList = (props: Props): JSX.Element => {
+	const isSelected = (slot: Date): boolean => {
+		return props.selectedSlot?.getTime() === slot.getTime();
+	};
 
 	return (
 		<div class="flex flex-col gap-3">
@@ -45,7 +48,7 @@ export function TimeSlotList(props: Props): JSX.Element {
 								<button
 									type="button"
 									onClick={() => props.onConfirmSlot(slot)}
-									class="rounded-md bg-brand font-bold text-white transition-colors hover:bg-brand-hover"
+									class={`rounded-md ${PRIMARY_FILL}`}
 								>
 									Next
 								</button>
@@ -56,4 +59,4 @@ export function TimeSlotList(props: Props): JSX.Element {
 			</div>
 		</div>
 	);
-}
+};

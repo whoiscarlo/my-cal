@@ -1,69 +1,76 @@
-import { createMemo, createSignal, Show } from 'solid-js';
+import { createMemo, createSignal, onCleanup, Show, type JSX } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
 import { MOCK_EVENT_TYPE } from '@/data/mockEventType';
 import { PATHS, SEARCH_KEYS } from '@/constants/navigation';
+import { BookingCard } from '@/components/booking/BookingCard';
 import { HostPanel } from '@/components/booking/HostPanel';
 import { MonthCalendar } from '@/components/booking/MonthCalendar';
 import { TimeSlotList } from '@/components/booking/TimeSlotList';
 import { TimeZonePicker } from '@/components/booking/TimeZonePicker';
-import { addDays, parseDateKey, shiftMonth } from '@/utils/calendar';
-import { isDateBookable, slotsForDate } from '@/utils/availability';
+import { addDays, isMonthBefore, shiftMonth, toMonthRef, type MonthRef } from '@/utils/calendar';
+import { getBookableDateKeys, slotsForDate } from '@/utils/availability';
 import { detectTimeZone, todayKeyInZone } from '@/utils/timezone';
 
-export default function BookingPage() {
+// How often availability is worked out again, so a tab left open drops slots that have passed.
+const AVAILABILITY_REFRESH_MS = 60_000;
+
+const BookingPage = (): JSX.Element => {
 	const event = MOCK_EVENT_TYPE;
 	const navigate = useNavigate();
-	const now = new Date();
-	const todayKey = todayKeyInZone(now, event.hostTimeZone);
-	const lastKey = addDays(todayKey, event.bookingWindowDays);
-	const firstMonth = parseDateKey(todayKey);
-	const lastMonth = parseDateKey(lastKey);
+
+	const [now, setNow] = createSignal(new Date());
+	const timer = setInterval(() => setNow(new Date()), AVAILABILITY_REFRESH_MS);
+	onCleanup(() => clearInterval(timer));
+
+	const todayKey = createMemo(() => todayKeyInZone(now(), event.hostTimeZone));
+	const firstMonth = createMemo(() => toMonthRef(todayKey()));
+	const lastMonth = createMemo(() => toMonthRef(addDays(todayKey(), event.bookingWindowDays)));
+	const bookableDateKeys = createMemo(() => getBookableDateKeys(event, now()));
 
 	const [timeZone, setTimeZone] = createSignal(detectTimeZone());
-	const [viewMonth, setViewMonth] = createSignal({ year: firstMonth.year, monthIndex: firstMonth.monthIndex });
+	const [viewMonth, setViewMonth] = createSignal<MonthRef>(firstMonth());
 	const [selectedDateKey, setSelectedDateKey] = createSignal<string | null>(null);
 	const [selectedSlot, setSelectedSlot] = createSignal<Date | null>(null);
 
-	const monthOrdinal = (year: number, monthIndex: number) => year * 12 + monthIndex;
-	const viewOrdinal = () => monthOrdinal(viewMonth().year, viewMonth().monthIndex);
-
-	/* A day is clickable only if it is a working day inside the window AND it
-	 * still has a slot in the future (today after 19:30 has none). */
-	const isBookable = (dateKey: string) =>
-		isDateBookable(event, dateKey, todayKey) && slotsForDate(event, dateKey, now).length > 0;
-
 	const slots = createMemo(() => {
 		const dateKey = selectedDateKey();
-		return dateKey ? slotsForDate(event, dateKey, now) : [];
+		return dateKey ? slotsForDate(event, dateKey, now()) : [];
 	});
 
-	const selectDate = (dateKey: string) => {
+	const changeMonth = (delta: number): void => {
+		const nextMonth = shiftMonth(viewMonth(), delta);
+		setViewMonth(nextMonth);
+	};
+
+	const selectDate = (dateKey: string): void => {
 		setSelectedDateKey(dateKey);
 		setSelectedSlot(null);
 	};
 
-	const confirmSlot = (slot: Date) => {
-		const params = new URLSearchParams({ [SEARCH_KEYS.START]: slot.toISOString(), [SEARCH_KEYS.TIME_ZONE]: timeZone() });
+	const confirmSlot = (slot: Date): void => {
+		const params = new URLSearchParams({
+			[SEARCH_KEYS.START]: slot.toISOString(),
+			[SEARCH_KEYS.TIME_ZONE]: timeZone(),
+		});
 		navigate(`${PATHS.CONFIRM}?${params.toString()}`);
 	};
 
 	return (
 		<main class="flex min-h-screen items-start justify-center px-4 py-8 md:items-center">
-			<div class="flex w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm md:flex-row">
+			<BookingCard>
 				<HostPanel event={event} />
 				<section class="flex-1 px-6 py-8 md:px-8">
 					<h2 class="mb-6 text-xl font-bold text-ink">Select a Date &amp; Time</h2>
 					<div class="flex flex-col gap-8 lg:flex-row">
 						<div class="flex-1">
 							<MonthCalendar
-								year={viewMonth().year}
-								monthIndex={viewMonth().monthIndex}
+								month={viewMonth()}
 								selectedDateKey={selectedDateKey()}
-								isBookable={isBookable}
-								canGoBack={viewOrdinal() > monthOrdinal(firstMonth.year, firstMonth.monthIndex)}
-								canGoForward={viewOrdinal() < monthOrdinal(lastMonth.year, lastMonth.monthIndex)}
+								bookableDateKeys={bookableDateKeys()}
+								canGoBack={isMonthBefore(firstMonth(), viewMonth())}
+								canGoForward={isMonthBefore(viewMonth(), lastMonth())}
 								onSelectDate={selectDate}
-								onShiftMonth={(delta) => setViewMonth(shiftMonth(viewMonth().year, viewMonth().monthIndex, delta))}
+								onShiftMonth={changeMonth}
 							/>
 							<TimeZonePicker value={timeZone()} onChange={setTimeZone} />
 						</div>
@@ -83,7 +90,9 @@ export default function BookingPage() {
 						</Show>
 					</div>
 				</section>
-			</div>
+			</BookingCard>
 		</main>
 	);
-}
+};
+
+export default BookingPage;

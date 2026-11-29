@@ -4,16 +4,16 @@ import { ClockIcon, LotusLogo } from '@/components/ui/Icons';
 
 interface Props {
 	event: EventType;
-	/* Extra rows under the description, e.g. the chosen time on the confirm page. */
+	// Extra rows under the description, e.g. the chosen time on the confirm page.
 	children?: JSX.Element;
 }
 
 /* Left column: brand, host, event title, length, description. Shared by the
  * booking page and the confirm page so both read as the same event. */
-export function HostPanel(props: Props): JSX.Element {
+export const HostPanel = (props: Props): JSX.Element => {
 	return (
-		<aside class="flex flex-col border-b border-slate-200 md:w-80 md:shrink-0 md:border-r md:border-b-0">
-			<div class="flex flex-col items-center gap-2 border-b border-slate-200 px-6 py-8">
+		<aside class="flex flex-col border-b border-line md:w-80 md:shrink-0 md:border-r md:border-b-0">
+			<div class="flex flex-col items-center gap-2 border-b border-line px-6 py-8">
 				<LotusLogo />
 				<span class="font-serif text-xl text-ink">{props.event.brandName}</span>
 			</div>
@@ -35,10 +35,14 @@ export function HostPanel(props: Props): JSX.Element {
 				<p class="text-ink-muted">{props.event.description}</p>
 				<Show when={props.children}>{props.children}</Show>
 				<div class="mt-auto flex gap-8 pt-6 text-sm">
-					<a href="#cookies" class="text-brand hover:underline">Cookie settings</a>
-					<a href="#privacy" class="text-brand hover:underline">Privacy Policy</a>
+					<a href="#cookies" class="text-brand hover:underline">
+						Cookie settings
+					</a>
+					<a href="#privacy" class="text-brand hover:underline">
+						Privacy Policy
+					</a>
 				</div>
 			</div>
 		</aside>
 	);
-}
+};

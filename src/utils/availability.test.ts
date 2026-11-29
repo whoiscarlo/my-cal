@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_EVENT_TYPE } from '@/data/mockEventType';
-import { isDateBookable, slotsForDate } from './availability';
+import { getBookableDateKeys, isDateBookable, isOfferedSlot, slotsForDate } from './availability';
 
 const TODAY = '2026-10-09';
 
@@ -51,5 +51,41 @@ describe('minimum notice', () => {
 		const longNotice = { ...MOCK_EVENT_TYPE, minimumNoticeHours: 18 }; // earliest is Mon 18:00
 		const remaining = slotsForDate(longNotice, '2026-10-12', lateEvening);
 		expect(remaining[0].toISOString()).toBe('2026-10-12T16:00:00.000Z');
+	});
+});
+
+describe('getBookableDateKeys', () => {
+	it('leaves out today once every slot is inside the notice period', () => {
+		const lateAfternoon = new Date('2026-10-09T14:00:00Z'); // 16:00 Berlin, 4h notice reaches 20:00
+		const bookable = getBookableDateKeys(MOCK_EVENT_TYPE, lateAfternoon);
+		expect(bookable.has(TODAY)).toBe(false);
+		expect(bookable.has('2026-10-12')).toBe(true);
+	});
+
+	it('never includes a weekend', () => {
+		const morning = new Date('2026-10-09T06:00:00Z');
+		const bookable = getBookableDateKeys(MOCK_EVENT_TYPE, morning);
+		expect(bookable.has('2026-10-10')).toBe(false);
+		expect(bookable.has('2026-10-11')).toBe(false);
+	});
+});
+
+describe('isOfferedSlot', () => {
+	const MONDAY_MORNING = new Date('2026-10-12T06:00:00Z'); // 08:00 Berlin
+
+	it('accepts a real slot later today', () => {
+		expect(isOfferedSlot(MOCK_EVENT_TYPE, new Date('2026-10-12T15:00:00Z'), MONDAY_MORNING)).toBe(true);
+	});
+
+	it('rejects a time in the past', () => {
+		expect(isOfferedSlot(MOCK_EVENT_TYPE, new Date('2020-01-01T10:00:00Z'), MONDAY_MORNING)).toBe(false);
+	});
+
+	it('rejects a time the host never offers', () => {
+		expect(isOfferedSlot(MOCK_EVENT_TYPE, new Date('2026-10-13T08:00:00Z'), MONDAY_MORNING)).toBe(false);
+	});
+
+	it('rejects a weekend slot', () => {
+		expect(isOfferedSlot(MOCK_EVENT_TYPE, new Date('2026-10-17T15:00:00Z'), MONDAY_MORNING)).toBe(false);
 	});
 });

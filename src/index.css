@@ -13,6 +13,10 @@
 	--color-ink: #0B3558;
 	--color-ink-muted: #476788;
 	--color-available: #2BB673;
+	/* Point at Tailwind v4's own colors so the look matches the classes these replaced. */
+	--color-danger: var(--color-rose-600);
+	--color-line: var(--color-slate-200);
+	--color-line-strong: var(--color-slate-300);
 	--color-canvas: #F7F8FA;
 }
 

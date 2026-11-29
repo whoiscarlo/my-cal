@@ -2,19 +2,21 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@solidjs/testing-library';
 import { MonthCalendar } from './MonthCalendar';
 
-const renderCalendar = (onSelectDate = vi.fn()) =>
-	render(() => (
+const BOOKABLE = new Set(['2026-06-08', '2026-06-09', '2026-06-10', '2026-06-11', '2026-06-12']);
+
+const renderCalendar = (onSelectDate = vi.fn()) => {
+	return render(() => (
 		<MonthCalendar
-			year={2026}
-			monthIndex={5}
+			month={{ year: 2026, monthIndex: 5 }}
 			selectedDateKey="2026-06-10"
-			isBookable={(dateKey) => dateKey <= '2026-06-12'}
+			bookableDateKeys={BOOKABLE}
 			canGoBack={false}
 			canGoForward={true}
 			onSelectDate={onSelectDate}
 			onShiftMonth={vi.fn()}
 		/>
 	));
+};
 
 describe('MonthCalendar', () => {
 	it('fills the selected day solid blue', () => {

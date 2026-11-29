@@ -1,7 +1,6 @@
 import type { EventType } from '@/models/eventType';
 
-/* Demo data for the single event this app books. Swap for an API call once a
- * backend exists. */
+// shortcut: one hard-coded event. Load it from an API by slug once a backend exists.
 export const MOCK_EVENT_TYPE: EventType = {
 	slug: '30min',
 	brandName: 'Coaching with Ava',

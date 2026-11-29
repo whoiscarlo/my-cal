@@ -1,7 +1,10 @@
 /* Timezone math with only the built-in Intl API. The host writes working hours
  * in their own zone; visitors see them in whichever zone they pick. */
+import { parseDateKey, toDateKey } from '@/utils/calendar';
 
-function partsInZone(instant: Date, timeZone: string): Record<string, number> {
+const FALLBACK_TIME_ZONE = 'UTC';
+
+const getPartsInZone = (instant: Date, timeZone: string): Record<string, number> => {
 	const formatter = new Intl.DateTimeFormat('en-US', {
 		timeZone,
 		hourCycle: 'h23',
@@ -17,45 +20,55 @@ function partsInZone(instant: Date, timeZone: string): Record<string, number> {
 		.filter((part) => part.type !== 'literal')
 		.map((part) => [part.type, Number(part.value)] as const);
 	return Object.fromEntries(entries);
-}
+};
 
-/* Milliseconds the zone is ahead of UTC at that instant (CEST = +2h). */
-function zoneOffsetMs(instant: Date, timeZone: string): number {
-	const parts = partsInZone(instant, timeZone);
+// Milliseconds the zone is ahead of UTC at that instant (CEST = +2h).
+const getZoneOffsetMs = (instant: Date, timeZone: string): number => {
+	const parts = getPartsInZone(instant, timeZone);
 	const asIfUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
-	return asIfUtc - (instant.getTime() - instant.getMilliseconds());
-}
+	const wholeSeconds = instant.getTime() - instant.getMilliseconds();
+	return asIfUtc - wholeSeconds;
+};
 
 /* '2026-10-12' + '17:00' in 'Europe/Berlin' -> the real UTC instant. Runs the
  * offset lookup twice so a slot right next to a DST switch still lands right. */
-export function zonedTimeToInstant(dateKey: string, time: string, timeZone: string): Date {
-	const [year, month, day] = dateKey.split('-').map(Number);
+export const zonedTimeToInstant = (dateKey: string, time: string, timeZone: string): Date => {
+	const { year, monthIndex, day } = parseDateKey(dateKey);
 	const [hour, minute] = time.split(':').map(Number);
-	const naiveUtc = Date.UTC(year, month - 1, day, hour, minute);
-	const firstGuess = naiveUtc - zoneOffsetMs(new Date(naiveUtc), timeZone);
-	return new Date(naiveUtc - zoneOffsetMs(new Date(firstGuess), timeZone));
-}
+	const naiveUtc = Date.UTC(year, monthIndex, day, hour, minute);
+	const firstOffset = getZoneOffsetMs(new Date(naiveUtc), timeZone);
+	const firstGuess = new Date(naiveUtc - firstOffset);
+	const settledOffset = getZoneOffsetMs(firstGuess, timeZone);
+	return new Date(naiveUtc - settledOffset);
+};
 
-/* Today's calendar date as seen in a zone, 'YYYY-MM-DD'. */
-export function todayKeyInZone(now: Date, timeZone: string): string {
-	const parts = partsInZone(now, timeZone);
-	const pad = (value: number) => String(value).padStart(2, '0');
-	return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`;
-}
+// The calendar date an instant falls on in a zone, 'YYYY-MM-DD'.
+export const todayKeyInZone = (now: Date, timeZone: string): string => {
+	const parts = getPartsInZone(now, timeZone);
+	return toDateKey(parts.year, parts.month - 1, parts.day);
+};
 
-export function detectTimeZone(): string {
-	return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-}
+export const detectTimeZone = (): string => {
+	const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+	return detected ? detected : FALLBACK_TIME_ZONE;
+};
 
-/* 'Central European Summer Time' */
-export function zoneLongName(timeZone: string, now: Date): string {
-	const namePart = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'long' })
-		.formatToParts(now)
-		.find((part) => part.type === 'timeZoneName');
+export const isKnownTimeZone = (timeZone: string): boolean => {
+	try {
+		new Intl.DateTimeFormat('en-US', { timeZone });
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+// 'Central European Summer Time'
+export const getZoneLongName = (timeZone: string, now: Date): string => {
+	const formatter = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'long' });
+	const namePart = formatter.formatToParts(now).find((part) => part.type === 'timeZoneName');
 	return namePart?.value ?? timeZone;
-}
+};
 
-/* Zones offered in the picker. The visitor's own zone is added on top if missing. */
 export const COMMON_TIME_ZONES: readonly string[] = [
 	'America/Los_Angeles',
 	'America/Denver',
@@ -73,3 +86,8 @@ export const COMMON_TIME_ZONES: readonly string[] = [
 	'Australia/Sydney',
 	'UTC',
 ];
+
+// Zones offered in the picker. The visitor's own zone goes on top when it is not a common one.
+export const getZoneOptions = (current: string): readonly string[] => {
+	return COMMON_TIME_ZONES.includes(current) ? COMMON_TIME_ZONES : [current, ...COMMON_TIME_ZONES];
+};
